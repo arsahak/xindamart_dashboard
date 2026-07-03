@@ -1,0 +1,748 @@
+"use client";
+
+import { createUser } from "@/app/actions/users";
+import { useStore } from "@/lib/store";
+import { useSidebar } from "@/lib/SidebarContext";
+import { useLanguage } from "@/lib/LanguageContext";
+import { PermissionsRecord } from "@/lib/permissions";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState, useEffect } from "react";
+import toast from "react-hot-toast";
+import { IoMdCamera, IoMdEye, IoMdEyeOff, IoMdPerson } from "react-icons/io";
+import {
+  MdAdminPanelSettings,
+  MdAttachMoney,
+  MdSettings,
+  MdStore,
+  MdSupervisorAccount,
+  MdArrowBack,
+} from "react-icons/md";
+import { UserFormSkeleton } from "./components/UserFormSkeleton";
+import PermissionSelector from "./PermissionSelector";
+
+export default function NewUserCreate() {
+  const { user } = useStore();
+  const { isDarkMode } = useSidebar();
+  const { t } = useLanguage();
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [profileImage, setProfileImage] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [formData, setFormData] = useState({
+    name: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
+    role: "cashier",
+    phone: "",
+    address: "",
+    permissions: {
+      // Dashboard
+      canViewDashboard: true,
+      
+      // POS & Sales Permissions
+      canViewSales: true,
+      canCreateSales: true,
+      canEditSales: false,
+      canDeleteSales: false,
+      canProcessRefunds: false,
+      canViewSalesReports: false,
+
+      // Order Management Permissions
+      canViewOrders: false,
+      canCreateOrders: false,
+      canEditOrders: false,
+      canDeleteOrders: false,
+      canApproveOrders: false,
+      canCancelOrders: false,
+
+      // Product Management Permissions (includes Barcodes)
+      canViewProducts: false,
+      canAddProducts: false,
+      canEditProducts: false,
+      canDeleteProducts: false,
+      canManageCategories: false,
+      canViewBarcodes: false,
+      canGenerateBarcodes: false,
+      canDeleteBarcodes: false,
+      canManageBarcodes: false,
+
+      // Inventory Management Permissions
+      canViewInventory: false,
+      canManageInventory: false,
+      canAdjustStock: false,
+
+      // Supplier Management Permissions
+      canViewSuppliers: false,
+      canAddSuppliers: false,
+      canEditSuppliers: false,
+      canDeleteSuppliers: false,
+      canManageSuppliers: false,
+
+      // Customer Management Permissions
+      canViewCustomers: false,
+      canAddCustomers: false,
+      canEditCustomers: false,
+      canDeleteCustomers: false,
+      canViewCustomerHistory: false,
+
+      // User Management Permissions
+      canViewUsers: false,
+      canAddUsers: false,
+      canEditUsers: false,
+      canDeleteUsers: false,
+      canManageRoles: false,
+
+      // Store Management Permissions
+      canViewStores: false,
+      canAddStores: false,
+      canEditStores: false,
+      canDeleteStores: false,
+      canManageStoreSettings: false,
+
+      // Reports & Analytics Permissions
+      canViewReports: false,
+      canExportReports: false,
+      canViewAnalytics: false,
+
+      // System Settings Permissions
+      canManageSettings: false,
+      canManagePaymentMethods: false,
+      canManageTaxSettings: false,
+      canManageReceiptSettings: false,
+      canViewSystemLogs: false,
+    },
+  });
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setProfileImage(file);
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        setImagePreview(e.target?.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  useEffect(() => {
+    if (!user) {
+      router.push("/");
+      return;
+    }
+    // Simulate initial data loading
+    const timer = setTimeout(() => {
+      setInitialLoading(false);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [user, router]);
+
+  const getRoleDescription = (role: string) => {
+    switch (role) {
+      case "cashier":
+        return "Process sales and handle transactions";
+      case "manager":
+        return "Manage inventory and products";
+      case "admin":
+        return "Full system access";
+      default:
+        return "Basic user access";
+    }
+  };
+
+  // Get default permissions for each role
+  const getDefaultPermissions = (role: string): PermissionsRecord => {
+    const basePermissions = {
+      // Dashboard
+      canViewDashboard: true,
+      
+      // POS & Sales
+      canViewSales: false,
+      canCreateSales: false,
+      canEditSales: false,
+      canDeleteSales: false,
+      canProcessRefunds: false,
+      canViewSalesReports: false,
+
+      // Orders
+      canViewOrders: false,
+      canCreateOrders: false,
+      canEditOrders: false,
+      canDeleteOrders: false,
+      canApproveOrders: false,
+      canCancelOrders: false,
+
+      // Products
+      canViewProducts: false,
+      canAddProducts: false,
+      canEditProducts: false,
+      canDeleteProducts: false,
+      canManageCategories: false,
+
+      // Barcodes
+      canViewBarcodes: false,
+      canGenerateBarcodes: false,
+      canDeleteBarcodes: false,
+      canManageBarcodes: false,
+
+      // Inventory
+      canViewInventory: false,
+      canManageInventory: false,
+      canAdjustStock: false,
+
+      // Suppliers
+      canViewSuppliers: false,
+      canAddSuppliers: false,
+      canEditSuppliers: false,
+      canDeleteSuppliers: false,
+      canManageSuppliers: false,
+
+      // Customers
+      canViewCustomers: false,
+      canAddCustomers: false,
+      canEditCustomers: false,
+      canDeleteCustomers: false,
+      canViewCustomerHistory: false,
+
+      // Users
+      canViewUsers: false,
+      canAddUsers: false,
+      canEditUsers: false,
+      canDeleteUsers: false,
+      canManageRoles: false,
+
+      // Stores
+      canViewStores: false,
+      canAddStores: false,
+      canEditStores: false,
+      canDeleteStores: false,
+      canManageStoreSettings: false,
+
+      // Reports
+      canViewReports: false,
+      canExportReports: false,
+      canViewAnalytics: false,
+
+      // Settings
+      canManageSettings: false,
+      canManagePaymentMethods: false,
+      canManageTaxSettings: false,
+      canManageReceiptSettings: false,
+      canViewSystemLogs: false,
+    };
+
+    switch (role) {
+      case "cashier":
+        return {
+          ...basePermissions,
+          // Cashier gets POS/Sales permissions
+          canViewSales: true,
+          canCreateSales: true,
+          canViewProducts: true,
+          canViewCustomers: true,
+          canAddCustomers: true,
+          canViewDashboard: true,
+        };
+
+      case "manager":
+        return {
+          ...basePermissions,
+          // Manager gets cashier permissions + inventory/product management
+          canViewSales: true,
+          canCreateSales: true,
+          canEditSales: true,
+          canViewSalesReports: true,
+          canViewProducts: true,
+          canAddProducts: true,
+          canEditProducts: true,
+          canManageCategories: true,
+          canViewInventory: true,
+          canManageInventory: true,
+          canAdjustStock: true,
+          canViewCustomers: true,
+          canAddCustomers: true,
+          canEditCustomers: true,
+          canViewCustomerHistory: true,
+          canViewReports: true,
+          canViewAnalytics: true,
+          canViewDashboard: true,
+        };
+
+      case "admin":
+        // Admin gets all permissions
+        return {
+          ...basePermissions,
+          canViewSales: true,
+          canCreateSales: true,
+          canEditSales: true,
+          canDeleteSales: true,
+          canProcessRefunds: true,
+          canViewSalesReports: true,
+          canViewProducts: true,
+          canAddProducts: true,
+          canEditProducts: true,
+          canDeleteProducts: true,
+          canManageCategories: true,
+          canViewInventory: true,
+          canManageInventory: true,
+          canAdjustStock: true,
+          canViewCustomers: true,
+          canAddCustomers: true,
+          canEditCustomers: true,
+          canDeleteCustomers: true,
+          canViewCustomerHistory: true,
+          canViewUsers: true,
+          canAddUsers: true,
+          canEditUsers: true,
+          canDeleteUsers: true,
+          canManageRoles: true,
+          canViewStores: true,
+          canAddStores: true,
+          canEditStores: true,
+          canDeleteStores: true,
+          canManageStoreSettings: true,
+          canViewReports: true,
+          canExportReports: true,
+          canViewAnalytics: true,
+          canViewDashboard: true,
+          canManageSettings: true,
+          canManagePaymentMethods: true,
+          canManageTaxSettings: true,
+          canManageReceiptSettings: true,
+          canViewSystemLogs: true,
+        };
+
+      default:
+        return basePermissions;
+    }
+  };
+
+  // Handle role change and auto-set permissions
+  const handleRoleChange = (newRole: string) => {
+    const defaultPermissions = getDefaultPermissions(newRole);
+    setFormData({
+      ...formData,
+      role: newRole,
+      permissions: defaultPermissions,
+    });
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (formData.password !== formData.confirmPassword) {
+      toast.error("Passwords do not match");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const submitData = new FormData();
+      submitData.append("name", formData.name);
+      submitData.append("email", formData.email);
+      submitData.append("password", formData.password);
+      submitData.append("role", formData.role);
+      submitData.append("phone", formData.phone);
+      submitData.append("address", formData.address);
+      submitData.append("permissions", JSON.stringify(formData.permissions));
+
+      if (profileImage) {
+        submitData.append("profileImage", profileImage);
+      }
+
+      const result = await createUser(submitData);
+
+      if (result.success) {
+        toast.success(result.message || "User created successfully!");
+        router.push("/users");
+      } else {
+        toast.error(result.error || "Failed to create user");
+      }
+    } catch (error) {
+      console.error("Error creating user:", error);
+      toast.error("An unexpected error occurred");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (!user) {
+    return null;
+  }
+
+  return (
+    <div
+      className={`min-h-screen p-6 transition-colors duration-300 font-sans ${
+        isDarkMode ? "bg-gray-950 text-gray-100" : "bg-slate-50 text-gray-900"
+      }`}
+    >
+      <div className="max-w-[1920px] mx-auto">
+        {/* Header */}
+        <div className="mb-6">
+          <button
+            onClick={() => router.back()}
+            className={`flex items-center gap-2 mb-4 transition-colors ${
+              isDarkMode
+                ? "text-gray-400 hover:text-gray-300"
+                : "text-gray-600 hover:text-gray-800"
+            }`}
+          >
+            <MdArrowBack className="text-xl" />
+            {t("back") || "Back to Users"}
+          </button>
+          <h1
+            className={`text-3xl font-bold mb-2 ${
+              isDarkMode ? "text-gray-100" : "text-gray-900"
+            }`}
+          >
+            {t("createNewUser") || "Create New User"}
+          </h1>
+          <p className={isDarkMode ? "text-gray-400" : "text-gray-600"}>
+            {t("addNewTeamMember") || "Add a new team member to your system"}
+          </p>
+        </div>
+
+        {initialLoading ? (
+          <UserFormSkeleton isDarkMode={isDarkMode} />
+        ) : (
+          <form onSubmit={handleSubmit}>
+            <div className="space-y-6">
+            {/* Profile Image Section */}
+            <div className={`rounded-2xl border p-6 shadow-sm ${isDarkMode ? "bg-gray-800 border-gray-700" : "bg-white border-gray-200"}`}>
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                Profile Image
+              </h3>
+              <div className="flex items-center space-x-6">
+                <div className="relative">
+                  <div className="w-24 h-24 rounded-full bg-gray-100 flex items-center justify-center overflow-hidden">
+                    {imagePreview ? (
+                      <img
+                        src={imagePreview}
+                        alt="Profile preview"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <IoMdPerson className="w-12 h-12 text-gray-400" />
+                    )}
+                  </div>
+                  <label className="absolute bottom-0 right-0 bg-indigo-600 text-white rounded-full p-2 cursor-pointer hover:bg-indigo-700 transition-colors">
+                    <IoMdCamera className="w-4 h-4" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageUpload}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+                <div>
+                  <p className="text-sm text-gray-600 mb-2">
+                    Upload a profile picture
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    JPG, PNG or GIF (max 5MB)
+                  </p>
+                </div>
+              </div>
+        </div>
+
+            {/* Basic Information */}
+            <div className={`rounded-2xl border p-6 shadow-sm ${isDarkMode ? "bg-gray-800 border-gray-700" : "bg-white border-gray-200"}`}>
+              <h3 className="text-lg font-semibold text-gray-900 mb-6">
+                Basic Information
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Name Field */}
+                <div className="md:col-span-2">
+            <label className="block text-sm font-semibold text-gray-700 mb-2">
+              Full Name <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={formData.name}
+              onChange={(e) =>
+                setFormData({ ...formData, name: e.target.value })
+              }
+              required
+              placeholder="Enter full name"
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
+            />
+          </div>
+
+          {/* Email Field */}
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-2">
+              Email Address <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="email"
+              value={formData.email}
+              onChange={(e) =>
+                setFormData({ ...formData, email: e.target.value })
+              }
+              required
+              placeholder="user@example.com"
+              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
+            />
+          </div>
+
+                {/* Phone Field */}
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Phone Number
+                  </label>
+                  <input
+                    type="tel"
+                    value={formData.phone}
+                    onChange={(e) =>
+                      setFormData({ ...formData, phone: e.target.value })
+                    }
+                    placeholder="+1 (555) 123-4567"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
+                  />
+                </div>
+
+                {/* Address Field */}
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Address
+                  </label>
+                  <textarea
+                    value={formData.address}
+                    onChange={(e) =>
+                      setFormData({ ...formData, address: e.target.value })
+                    }
+                    placeholder="Enter full address"
+                    rows={3}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all resize-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Security Information */}
+            <div className={`rounded-2xl border p-6 shadow-sm ${isDarkMode ? "bg-gray-800 border-gray-700" : "bg-white border-gray-200"}`}>
+              <h3 className="text-lg font-semibold text-gray-900 mb-6">
+                Security Information
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Password Field */}
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-2">
+              Password <span className="text-red-500">*</span>
+            </label>
+                  <div className="relative">
+            <input
+                      type={showPassword ? "text" : "password"}
+              value={formData.password}
+              onChange={(e) =>
+                setFormData({ ...formData, password: e.target.value })
+              }
+              required
+              minLength={6}
+              placeholder="Minimum 6 characters"
+                      className="w-full px-4 py-3 pr-12 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    >
+                      {showPassword ? (
+                        <IoMdEyeOff className="w-5 h-5" />
+                      ) : (
+                        <IoMdEye className="w-5 h-5" />
+                      )}
+                    </button>
+                  </div>
+          </div>
+
+          {/* Confirm Password Field */}
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-2">
+              Confirm Password <span className="text-red-500">*</span>
+            </label>
+                  <div className="relative">
+            <input
+                      type={showConfirmPassword ? "text" : "password"}
+              value={formData.confirmPassword}
+              onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          confirmPassword: e.target.value,
+                        })
+              }
+              required
+              minLength={6}
+              placeholder="Re-enter password"
+                      className="w-full px-4 py-3 pr-12 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setShowConfirmPassword(!showConfirmPassword)
+                      }
+                      className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    >
+                      {showConfirmPassword ? (
+                        <IoMdEyeOff className="w-5 h-5" />
+                      ) : (
+                        <IoMdEye className="w-5 h-5" />
+                      )}
+                    </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+              {/* Role Selection - Full Width */}
+            <div className={`rounded-2xl border p-6 shadow-sm ${isDarkMode ? "bg-gray-800 border-gray-700" : "bg-white border-gray-200"}`}>
+              <h3 className={`text-lg font-semibold mb-2 flex items-center ${isDarkMode ? "text-gray-100" : "text-gray-900"}`}>
+                <MdAdminPanelSettings className="w-5 h-5 mr-2 text-indigo-600" />
+                Role & Access
+              </h3>
+              <p className={`text-sm mb-6 ${isDarkMode ? "text-gray-400" : "text-gray-500"}`}>
+                Select user role to auto-configure default permissions
+              </p>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {[
+                  {
+                    value: "cashier",
+                    label: "Cashier",
+                    icon: <MdAttachMoney className="w-6 h-6" />,
+                  },
+                  {
+                    value: "manager",
+                    label: "Manager",
+                    icon: <MdSupervisorAccount className="w-6 h-6" />,
+                  },
+                  {
+                    value: "admin",
+                    label: "Admin",
+                    icon: <MdAdminPanelSettings className="w-6 h-6" />,
+                  },
+                ].map((role) => (
+                  <label
+                    key={role.value}
+                    className={`flex flex-col items-center justify-center p-6 rounded-xl border-2 cursor-pointer transition-all hover:shadow-md ${
+                      formData.role === role.value
+                        ? isDarkMode
+                          ? "border-indigo-500 bg-indigo-900/30 shadow-lg"
+                          : "border-indigo-500 bg-indigo-50 shadow-lg"
+                        : isDarkMode
+                        ? "border-gray-600 hover:border-gray-500"
+                        : "border-gray-200 hover:border-gray-300"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="role"
+                      value={role.value}
+                      checked={formData.role === role.value}
+              onChange={(e) => handleRoleChange(e.target.value)}
+                      className="sr-only"
+                    />
+                      <div
+                      className={`p-4 rounded-full mb-3 ${
+                          formData.role === role.value
+                          ? "bg-gradient-to-br from-indigo-500 to-purple-600 text-white"
+                            : isDarkMode
+                            ? "bg-gray-700 text-gray-400"
+                            : "bg-gray-100 text-gray-600"
+                        }`}
+                      >
+                        {role.icon}
+                      </div>
+                    <div className="text-center">
+                      <div className={`font-semibold text-lg mb-1 ${isDarkMode ? "text-gray-100" : "text-gray-900"}`}>
+                          {role.label}
+                        </div>
+                      <div className={`text-sm ${isDarkMode ? "text-gray-400" : "text-gray-500"}`}>
+                          {getRoleDescription(role.value)}
+                      </div>
+                    </div>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+              {/* Access Permissions - Full Width */}
+            <div className={`rounded-2xl border p-6 shadow-sm ${isDarkMode ? "bg-gray-800 border-gray-700" : "bg-white border-gray-200"}`}>
+              <h3 className={`text-lg font-semibold mb-2 flex items-center ${isDarkMode ? "text-gray-100" : "text-gray-900"}`}>
+                <MdSettings className="w-5 h-5 mr-2 text-indigo-600" />
+                Access Permissions
+              </h3>
+              <p className={`text-sm mb-6 ${isDarkMode ? "text-gray-400" : "text-gray-500"}`}>
+                Configure user access rights for different modules
+              </p>
+
+              <PermissionSelector
+                permissions={formData.permissions}
+                onChange={(newPermissions) =>
+                  setFormData({ ...formData, permissions: newPermissions })
+                }
+                isDarkMode={isDarkMode}
+              />
+                </div>
+
+              {/* Action Buttons */}
+              <div className="flex gap-4 justify-end">
+                <Link
+                  href="/users"
+                  className={`px-8 py-3 border-2 rounded-xl transition-colors text-center font-semibold ${
+                    isDarkMode
+                      ? "border-gray-600 hover:bg-gray-700 text-gray-200"
+                      : "border-gray-300 hover:bg-gray-50 text-gray-900"
+                  }`}
+                >
+                  Cancel
+                </Link>
+            <button
+              type="submit"
+              disabled={loading}
+                  onClick={handleSubmit}
+                  className="px-8 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl hover:from-indigo-700 hover:to-purple-700 transition-all font-semibold shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              {loading ? (
+                <span className="flex items-center justify-center">
+                  <svg
+                    className="animate-spin -ml-1 mr-3 h-5 w-5 text-white"
+                    xmlns="http://www.w3.org/2000/svg"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                  >
+                    <circle
+                      className="opacity-25"
+                      cx="12"
+                      cy="12"
+                      r="10"
+                      stroke="currentColor"
+                      strokeWidth="4"
+                    ></circle>
+                    <path
+                      className="opacity-75"
+                      fill="currentColor"
+                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                    ></path>
+                  </svg>
+                      Creating User...
+                </span>
+              ) : (
+                "Create User"
+              )}
+            </button>
+      </div>
+    </div>
+  </form>
+        )}
+      </div>
+    </div>
+  );
+}
